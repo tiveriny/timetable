@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Расписание школы — 5–11 классы</title>
+  <!-- Очень строгая политика безопасности для фронтенда -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'nonce-APP'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; img-src 'self' data:; font-src 'self';">
+  <style>
+    :root{--bg:#ffffff;--card:#f6f7fb;--text:#0b1220;--accent:#0ea5a0;--muted:#6b7280}
+    [data-theme="dark"]{--bg:#07121b;--card:#071724;--text:#e6eef8;--accent:#5eead4;--muted:#94a3b8}
+    *{box-sizing:border-box}
+    body{margin:0;padding:16px;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;background:var(--bg);color:var(--text)}
+    .wrap{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{margin:0;font-size:20px}
+    .top-controls{display:flex;gap:8px;align-items:center}
+    .card{background:var(--card);padding:12px;border-radius:10px;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+    .grid{display:grid;grid-template-columns:1fr 380px;gap:12px;margin-top:12px}
+    button{padding:8px 10px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);background:transparent;color:var(--text);cursor:pointer}
+    .btn-primary{background:var(--accent);border:none;color:#02110f}
+    .small{font-size:13px;color:var(--muted)}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{border:1px solid rgba(0,0,0,0.06);padding:8px;text-align:center}
+    input[type="text"], input[type="date"], select{padding:6px;border-radius:6px;border:1px solid rgba(0,0,0,0.08)}
+    .hidden{display:none}
+    .log{max-height:200px;overflow:auto;font-family:monospace;font-size:13px}
+    .row{display:flex;gap:8px;align-items:center}
+    .muted{color:var(--muted)}
+    .editor-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+    .period-input{width:100%}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    /* маскировка админ-панели: небольшая иконка-«контакты» */
+    #stealth {font-size:12px;color:var(--muted);cursor:pointer}
+  </style>
+</head>
+<body data-theme="light">
+  <div class="wrap">
+    <header>
+      <h1 id="site-title">Школьное расписание (5–11)</h1>
+      <div class="top-controls">
+        <div class="small">Тема: <select id="theme-select"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></div>
+        <div class="small">Режим: <span id="mode-ind">Пользователь</span></div>
+        <!-- замаскированный доступ: маленькая ссылка Контакты, 5 кликов откроют панель входа -->
+        <div id="stealth" title="Контакты школы">Контакты</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <main class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Выберите класс и группу</div>
+            <div class="row" style="margin-top:6px">
+              <select id="class-select"></select>
+              <select id="group-select"></select>
+              <button id="btn-view" class="btn-primary">Показать</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="small">Просмотр</div>
+            <div class="row" style="margin-top:6px">
+              <button id="btn-today">Сегодня</button>
+              <button id="btn-tomorrow">Завтра</button>
+              <button id="btn-week">Вся неделя</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="small muted">Если на выбранную дату есть изменения — система покажет их. Если изменений нет — вы увидите стандартное расписание на этот день.</div>
+          <div id="view-area" style="margin-top:12px"></div>
+        </div>
+
+        <footer>
+          <div class="small muted">Обычный пользователь не может редактировать расписание. Админ должен войти по паролю (маскировка — нажать "Контакты" 5 раз).</div>
+        </footer>
+      </main>
+
+      <aside class="card">
+        <div class="small">Панель управления</div>
+
+        <div id="login-area" style="margin-top:8px">
+          <div class="small muted">Админ: чтобы редактировать — откройте скрытый вход (нажмите «Контакты» 5 раз).</div>
+        </div>
+
+        <div id="admin-area" class="hidden" style="margin-top:8px">
+          <div class="small">Админ: выберите класс и букву</div>
+          <div class="row" style="margin-top:6px">
+            <select id="edit-class"></select>
+            <select id="edit-group">
+              <option value="А">А</option>
+              <option value="Б">Б</option>
+              <option value="В">В</option>
+              <option value="Г">Г</option>
+              <option value="Д">Д</option>
+            </select>
+          </div>
+
+          <hr style="margin:8px 0">
+
+          <div class="small">Стандартное расписание (Пн–Сб)</div>
+          <div id="weekly-standard-editor" style="margin-top:8px"></div>
+          <div style="margin-top:6px" class="row"><button id="save-standard" class="btn-primary">Сохранить стандарт</button><button id="btn-publish">Опубликовать для учеников</button></div>
+
+          <hr style="margin:8px 0">
+
+          <div class="small">Изменения на конкретную дату</div>
+          <div class="row" style="margin-top:6px"><input id="override-date" type="date"><button id="btn-add-override">Открыть для редактирования</button></div>
+          <div id="override-editor" style="margin-top:8px"></div>
+          <div style="margin-top:6px" class="row"><button id="save-override" class="btn-primary">Сохранить изменения</button></div>
+
+          <hr style="margin:8px 0">
+
+          <div class="small">Журнал изменений</div>
+          <div class="log" id="audit" style="margin-top:6px"></div>
+
+          <div style="margin-top:8px" class="row">
+            <button id="btn-logout">Выйти</button>
+            <button id="btn-wipe">Стереть все данные</button>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </div>
+
+  <script nonce="APP">
+  (function(){
+    'use strict';
+    /* Все комментарии строго на русском.
+       Это единый файл для продакшена. Данные администратора и расписание сохраняются в IndexedDB — простая встроенная БД браузера.
+       Для промышленного использования рекомендовано заменить IndexedDB на серверную БД (Postgres/MySQL) и задействовать HTTPS+авторизацию.
+    */
+
+    // --- Простой селектор ---
+    const $ = (sel) => document.querySelector(sel);
+
+    // --- Константы ---
+    const CLASSES = [5,6,7,8,9,10,11]; // классы
+    const GROUPS = ['А','Б','В','Г','Д']; // буквы
+
+    // имена баз данных и хранилищ
+    const DB_NAME = 'school_db_v1';
+    const DB_VERSION = 1;
+    const STORE_META = 'meta'; // хранит соль и хэш пароля
+    const STORE_ENC = 'encrypted'; // зашифрованные данные
+    const STORE_PUBLIC = 'public'; // публичный снимок для учеников
+    const STORE_AUDIT = 'audit'; // журнал
+
+    // крипто-настройки
+    const PBKDF2_ITER = 200000;
+    const SALT_BYTES = 16; const IV_BYTES = 12;
+
+    // элементы UI
+    const classSelect = $('#class-select');
+    const groupSelect = $('#group-select');
+    const btnView = $('#btn-view');
+    const viewArea = $('#view-area');
+    const btnToday = $('#btn-today');
+    const btnTomorrow = $('#btn-tomorrow');
+    const btnWeek = $('#btn-week');
+
+    const themeSelect = $('#theme-select');
+    const modeInd = $('#mode-ind');
+
+    const stealth = $('#stealth'); // замаскированный триггер
+
+    const loginArea = $('#login-area');
+    const adminArea = $('#admin-area');
+    const editClass = $('#edit-class');
+    const editGroup = $('#edit-group');
+    const weeklyEditor = $('#weekly-standard-editor');
+    const saveStandardBtn = $('#save-standard');
+    const btnPublish = $('#btn-publish');
+
+    const overrideDate = $('#override-date');
+    const btnAddOverride = $('#btn-add-override');
+    const overrideEditor = $('#override-editor');
+    const saveOverrideBtn = $('#save-override');
+
+    const auditNode = $('#audit');
+    const btnLogout = $('#btn-logout');
+    const btnWipe = $('#btn-wipe');
+
+    // состояние приложения
+    let STATE = { isAdmin:false, password:null, data:null }; // data — объект: { standard: {class: {group: [periods...] } }, overrides: { 'YYYY-MM-DD': { class: { group: [periods...] } } } }
+
+    // защита от брутфорса (локально)
+    function failedCount(){ return Number(sessionStorage.getItem('failed_login')||'0'); }
+    function incFailed(){ const v = failedCount()+1; sessionStorage.setItem('failed_login', String(v)); }
+    function resetFailed(){ sessionStorage.removeItem('failed_login'); }
+    function getDelay(){ const n = failedCount(); if(n<3) return 0; if(n<6) return 2000; if(n<10) return 10000; return 60000; }
+
+    // --- IndexedDB обёртка ---
+    function openDB(){
+      return new Promise((resolve, reject)=>{
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e)=>{
+          const db = e.target.result;
+          if(!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, {keyPath:'id'});
+          if(!db.objectStoreNames.contains(STORE_ENC)) db.createObjectStore(STORE_ENC, {keyPath:'id'});
+          if(!db.objectStoreNames.contains(STORE_PUBLIC)) db.createObjectStore(STORE_PUBLIC, {keyPath:'id'});
+          if(!db.objectStoreNames.contains(STORE_AUDIT)) db.createObjectStore(STORE_AUDIT, {autoIncrement:true});
+        };
+        req.onsuccess = ()=> resolve(req.result);
+        req.onerror = ()=> reject(req.error);
+      });
+    }
+
+    function idbPut(storeName, obj){
+      return openDB().then(db=>new Promise((res,rej)=>{
+        const tx = db.transaction(storeName,'readwrite');
+        const st = tx.objectStore(storeName);
+        const r = st.put(obj);
+        r.onsuccess = ()=>{ tx.oncomplete = ()=>{ db.close(); res(true); }; };
+        r.onerror = ()=>{ db.close(); rej(r.error); };
+      }));
+    }
+
+    function idbGet(storeName, key){
+      return openDB().then(db=>new Promise((res,rej)=>{
+        const tx = db.transaction(storeName,'readonly');
+        const st = tx.objectStore(storeName);
+        const r = st.get(key);
+        r.onsuccess = ()=>{ db.close(); res(r.result); };
+        r.onerror = ()=>{ db.close(); rej(r.error); };
+      }));
+    }
+
+    function idbGetAll(storeName){
+      return openDB().then(db=>new Promise((res,rej)=>{
+        const tx = db.transaction(storeName,'readonly');
+        const st = tx.objectStore(storeName);
+        const r = st.getAll();
+        r.onsuccess = ()=>{ db.close(); res(r.result); };
+        r.onerror = ()=>{ db.close(); rej(r.error); };
+      }));
+    }
+
+    // добавить запись в журнал
+    function idbAddAudit(entry){
+      return openDB().then(db=>new Promise((res,rej)=>{
+        const tx = db.transaction(STORE_AUDIT,'readwrite');
+        const st = tx.objectStore(STORE_AUDIT);
+        const r = st.add({ts:new Date().toLocaleString(), ...entry});
+        r.onsuccess = ()=>{ tx.oncomplete = ()=>{ db.close(); res(true); }; };
+        r.onerror = ()=>{ db.close(); rej(r.error); };
+      }));
+    }
+
+    // --- криптография (PBKDF2 + AES-GCM) ---
+    function randBytes(n){ const b = new Uint8Array(n); crypto.getRandomValues(b); return b; }
+    function toHex(buf){ return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+    function fromHex(hex){ const u = new Uint8Array(hex.length/2); for(let i=0;i<u.length;i++) u[i]=parseInt(hex.substr(i*2,2),16); return u; }
+
+    async function deriveKey(password, salt){
+      const enc = new TextEncoder();
+      const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:PBKDF2_ITER, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, true, ['encrypt','decrypt']);
+    }
+
+    async function encryptData(obj, password){
+      const salt = randBytes(SALT_BYTES);
+      const iv = randBytes(IV_BYTES);
+      const key = await deriveKey(password, salt);
+      const pt = new TextEncoder().encode(JSON.stringify(obj));
+      const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, pt);
+      return {id:'enc', salt:toHex(salt), iv:toHex(iv), ct:toHex(ct)};
+    }
+
+    async function decryptData(blob, password){
+      const salt = fromHex(blob.salt);
+      const iv = fromHex(blob.iv);
+      const ct = fromHex(blob.ct);
+      const key = await deriveKey(password, salt);
+      const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct);
+      return JSON.parse(new TextDecoder().decode(pt));
+    }
+
+    // --- хранение мета (соль + хэш) ---
+    async function saveMeta(meta){ await idbPut(STORE_META, meta); }
+    async function loadMeta(){ const r = await idbGet(STORE_META, 'meta'); return r || null; }
+
+    // --- публичный снимок (доступен ученикам) ---
+    async function savePublic(obj){ await idbPut(STORE_PUBLIC, {id:'pub', snapshot: obj}); await idbAddAudit({action:'Опубликовано'}); }
+    async function loadPublic(){ const r = await idbGet(STORE_PUBLIC,'pub'); return r ? r.snapshot : null; }
+
+    // --- зашифрованные данные ---
+    async function saveEncrypted(blob){ await idbPut(STORE_ENC, blob); await idbAddAudit({action:'Сохранено (зашифровано)'}); }
+    async function loadEncrypted(){ const r = await idbGet(STORE_ENC,'enc'); return r || null; }
+
+    // --- журнал ---
+    async function renderAudit(){ const all = await idbGetAll(STORE_AUDIT); auditNode.innerHTML=''; all.slice().reverse().forEach(it=>{ const d = document.createElement('div'); d.textContent = `${it.ts} — ${it.action} ${it.details? ' — '+it.details : ''}`; auditNode.appendChild(d); }); }
+
+    // --- утилиты данных ---
+    function daysOfWeek(){ return ['Пн','Вт','Ср','Чт','Пт','Сб']; }
+    function defaultData(){ const days = daysOfWeek(); const periods = 6; const out = { standard: {}, overrides: {} }; CLASSES.forEach(c=>{ out.standard[c] = {}; GROUPS.forEach(g=>{ out.standard[c][g] = Array.from({length:periods}, ()=>Object.fromEntries(days.map(d=>[d,'']))); }); }); return out; }
+
+    // --- логика рендеринга ---
+    function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    // показать таблицу недели (публичная стандартная таблица)
+    function buildWeekTable(standard){ const days = daysOfWeek(); const table = document.createElement('table'); const thead = document.createElement('thead'); thead.innerHTML = '<tr><th>#</th>'+days.map(d=>`<th>${d}</th>`).join('')+'</tr>'; table.appendChild(thead); const tbody = document.createElement('tbody'); const periods = standard.length; for(let i=0;i<periods;i++){ const tr=document.createElement('tr'); tr.innerHTML = `<td>${i+1}</td>` + days.map(d=>`<td>${escapeHtml(standard[i][d]||'')}</td>`).join(''); tbody.appendChild(tr); } table.appendChild(tbody); return table; }
+
+    // показать расписание на конкретную дату: если есть override — показываем его; иначе — вытаскиваем из стандартного только этот день и показываем как список пар
+    function buildDayList(source, dayName){ // source — массив периодов
+      const div = document.createElement('div'); const ul = document.createElement('table'); ul.innerHTML = '<thead><tr><th>#</th><th>Предмет</th></tr></thead>'; const tbody=document.createElement('tbody'); source.forEach((row,i)=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td>${i+1}</td><td>${escapeHtml(row[dayName]||'')}</td>`; tbody.appendChild(tr); }); ul.appendChild(tbody); div.appendChild(ul); return div; }
+
+    // рендер для пользователей: неделя
+    async function renderWeekFor(cls, grp){ const pub = await loadPublic(); if(!pub){ viewArea.innerHTML = '<div class="muted">Публичная версия не опубликована. Обратитесь к администратору.</div>'; return; } const standard = pub.standard && pub.standard[cls] && pub.standard[cls][grp]; if(!standard){ viewArea.innerHTML = '<div class="muted">Нет стандартного расписания для выбранного класса/группы.</div>'; return; } viewArea.innerHTML=''; const header = document.createElement('div'); header.className='small muted'; header.textContent = `Стандартное расписание — класс ${cls}${grp}`; viewArea.appendChild(header); viewArea.appendChild(buildWeekTable(standard)); }
+
+    // рендер для пользователей: конкретная дата
+    async function renderDateFor(cls, grp, dateStr){ const pub = await loadPublic(); if(!pub){ viewArea.innerHTML = '<div class="muted">Публичная версия не опубликована. Обратитесь к администратору.</div>'; return; }
+      const override = pub.overrides && pub.overrides[dateStr] && pub.overrides[dateStr][cls] && pub.overrides[dateStr][cls][grp]; if(override){ viewArea.innerHTML=''; const h = document.createElement('div'); h.className='small muted'; h.textContent = `Изменения на ${dateStr} — класс ${cls}${grp}`; viewArea.appendChild(h); viewArea.appendChild(buildWeekTable(override)); return; }
+      // если нет override, показать стандарт только для дня
+      const std = pub.standard && pub.standard[cls] && pub.standard[cls][grp]; if(!std){ viewArea.innerHTML = '<div class="muted">Нет данных для выбранного класса/группы.</div>'; return; }
+      // определить день недели (Пн..Сб)
+      const d = new Date(dateStr);
+      const dayIndex = d.getDay(); // 0..6, 1=Mon
+      // преобразуем к индексу в нашей шкале: Пн=1->0
+      const mapping = {1:'Пн',2:'Вт',3:'Ср',4:'Чт',5:'Пт',6:'Сб',0:'Пн'}; // если воскресенье — покажем понедельник как дефолт
+      const dayName = mapping[dayIndex] || 'Пн';
+      viewArea.innerHTML=''; const h = document.createElement('div'); h.className='small muted'; h.textContent = `Стандарт на ${dateStr} (${dayName}) — класс ${cls}${grp}`; viewArea.appendChild(h); viewArea.appendChild(buildDayList(std, dayName)); }
+
+    // --- админ: рендер редакторов ---
+    function buildWeeklyEditor(cls, grp){ weeklyEditor.innerHTML=''; const days = daysOfWeek(); const arr = STATE.data.standard[cls][grp]; arr.forEach((row,i)=>{ const block = document.createElement('div'); block.className='editor-row'; const label = document.createElement('div'); label.textContent = 'Пара '+(i+1); label.style.width='60px'; block.appendChild(label); days.forEach(day=>{ const inp = document.createElement('input'); inp.type='text'; inp.className='period-input'; inp.placeholder = day; inp.value = row[day]||''; inp.dataset.idx = i; inp.dataset.day = day; inp.onchange = ()=>{ STATE.data.standard[cls][grp][inp.dataset.idx][inp.dataset.day] = inp.value; }; block.appendChild(inp); }); weeklyEditor.appendChild(block); }); }
+
+    function buildOverrideEditor(cls, grp, dateStr){ overrideEditor.innerHTML=''; if(!dateStr) return; if(!STATE.data.overrides[dateStr]) STATE.data.overrides[dateStr] = {}; if(!STATE.data.overrides[dateStr][cls]) STATE.data.overrides[dateStr][cls] = {}; if(!STATE.data.overrides[dateStr][cls][grp]) STATE.data.overrides[dateStr][cls][grp] = JSON.parse(JSON.stringify(STATE.data.standard[cls][grp])); const arr = STATE.data.overrides[dateStr][cls][grp]; const days = daysOfWeek(); arr.forEach((row,i)=>{ const block = document.createElement('div'); block.className='editor-row'; const label = document.createElement('div'); label.textContent = 'Пара '+(i+1); label.style.width='60px'; block.appendChild(label); days.forEach(day=>{ const inp = document.createElement('input'); inp.type='text'; inp.className='period-input'; inp.placeholder = day; inp.value = row[day]||''; inp.dataset.idx = i; inp.dataset.day = day; inp.onchange = ()=>{ STATE.data.overrides[dateStr][cls][grp][inp.dataset.idx][inp.dataset.day] = inp.value; }; block.appendChild(inp); }); overrideEditor.appendChild(block); }); }
+
+    // --- админ: действия сохранения и публикации ---
+    async function adminSaveEncrypted(){ if(!STATE.isAdmin) return alert('Требуется вход как админ'); try{ const blob = await encryptData(STATE.data, STATE.password); await saveEncrypted(blob); await idbAddAudit({action:'Сохранено (admin)'}); alert('Данные сохранены и зашифрованы.'); }catch(e){ console.error(e); alert('Ошибка при сохранении'); } }
+
+    async function adminSaveOverride(){ if(!STATE.isAdmin) return alert('Требуется вход как админ'); const d = overrideDate.value; if(!d) return alert('Выберите дату'); try{ await adminSaveEncrypted(); await idbAddAudit({action:'Сохранено override', details:`${d} ${editClass.value}${editGroup.value}`}); alert('Изменения сохранены'); }catch(e){ console.error(e); alert('Ошибка при сохранении'); } }
+
+    async function adminPublish(){ if(!STATE.isAdmin) return alert('Требуется вход как админ'); try{ await savePublic(STATE.data); if(bc) bc.postMessage({type:'published'}); alert('Данные опубликованы для учеников'); }catch(e){ console.error(e); alert('Ошибка при публикации'); } }
+
+    // --- доступ к скрытой админ-панели: 5 кликов по "Контакты" ---
+    let stealthCount = 0; stealth.addEventListener('click', ()=>{ stealthCount++; if(stealthCount>=5){ stealthCount=0; promptAdminLogin(); } setTimeout(()=>{ stealthCount=0; }, 4000); });
+
+    // --- admin login/setup flow ---
+    async function promptAdminLogin(){ const meta = await loadMeta(); const delay = getDelay(); if(delay>0) await new Promise(r=>setTimeout(r, delay)); if(!meta){ // первый запуск — установить пароль
+        const pwd = prompt('Установите пароль администратора (не менее 12 символов):'); if(!pwd || pwd.length<12) return alert('Пароль должен быть минимум 12 символов'); const salt = randBytes(SALT_BYTES); const hash = await deriveKeyAndHash(pwd, salt); await saveMeta({id:'meta', salt: toHex(salt), hash}); STATE.password = pwd; STATE.isAdmin = true; STATE.data = defaultData(); await adminSaveEncrypted(); await savePublic(STATE.data); renderAdmin(); resetFailed(); alert('Пароль установлен, данные инициализированы и опубликованы.'); return; }
+      // иначе — спрашиваем пароль
+      const pwd = prompt('Введите пароль администратора:'); if(pwd===null) return; try{ const enc = await loadEncrypted(); if(!enc) return alert('Нет сохранённых данных.'); const decrypted = await decryptData(enc, pwd); STATE.data = decrypted; STATE.password = pwd; STATE.isAdmin = true; renderAdmin(); resetFailed(); alert('Вход выполнен'); }catch(e){ console.error(e); incFailed(); alert('Неверный пароль'); } }
+
+    // хелпер: сохранить мета
+    async function saveMeta(meta){ await idbPut(STORE_META, meta); }
+    async function loadMeta(){ const r = await idbGet(STORE_META, 'meta'); return r || null; }
+
+    // --- индексирование бд: функции-обёртки для уже объявленных idbPut/idbGet используются далее ---
+    function idbPut(storeName, obj){ return openDB().then(db=>new Promise((res,rej)=>{ const tx = db.transaction(storeName,'readwrite'); const st = tx.objectStore(storeName); const r = st.put(obj); r.onsuccess = ()=>{ tx.oncomplete = ()=>{ db.close(); res(true); }; }; r.onerror = ()=>{ db.close(); rej(r.error); }; })); }
+    function idbGet(storeName, key){ return openDB().then(db=>new Promise((res,rej)=>{ const tx = db.transaction(storeName,'readonly'); const st = tx.objectStore(storeName); const r = st.get(key); r.onsuccess = ()=>{ db.close(); res(r.result); }; r.onerror = ()=>{ db.close(); rej(r.error); }; })); }
+
+    // --- реализация функций saveEncrypted/loadEncrypted/savePublic/loadPublic реализованы через idbPut/idbGet ---
+    async function saveEncrypted(blob){ await idbPut(STORE_ENC, blob); }
+    async function loadEncrypted(){ return (await idbGet(STORE_ENC,'enc')) || null; }
+    async function saveMetaToDB(meta){ await idbPut(STORE_META, meta); }
+    async function loadMetaFromDB(){ return (await idbGet(STORE_META,'meta')) || null; }
+    async function savePublic(obj){ await idbPut(STORE_PUBLIC, {id:'pub', snapshot: obj}); await idbAddAudit({action:'Опубликовано'}); }
+    async function loadPublic(){ const r = await idbGet(STORE_PUBLIC,'pub'); return r ? r.snapshot : null; }
+
+    // --- экспортные IDB функции, повторно объявленные чтобы быть уверенным в наличии ---
+    function idbAddAudit(entry){ return openDB().then(db=>new Promise((res,rej)=>{ const tx = db.transaction(STORE_AUDIT,'readwrite'); const st = tx.objectStore(STORE_AUDIT); const r = st.add(entry); r.onsuccess = ()=>{ tx.oncomplete = ()=>{ db.close(); res(true); }; }; r.onerror = ()=>{ db.close(); rej(r.error); }; })); }
+
+    // --- вспомогательные крипто функции ---
+    async function deriveKeyAndHash(password, salt){ // возвращает строку хэша в hex
+      const key = await deriveKey(password, salt); const raw = await crypto.subtle.exportKey('raw', key); return toHex(raw); }
+
+    // --- рендер админской панели ---
+    function renderAdmin(){ adminArea.classList.remove('hidden'); loginArea.classList.add('hidden'); modeInd.textContent = 'Админ'; buildWeeklyEditor(editClass.value, editGroup.value); renderAudit(); }
+
+    // --- выход из админа ---
+    function adminLogout(){ if(!confirm('Выйти из режима админа?')) return; STATE.isAdmin = false; STATE.password = null; adminArea.classList.add('hidden'); loginArea.classList.remove('hidden'); modeInd.textContent = 'Пользователь'; }
+
+    // --- очистка всех данных ---
+    function wipeAll(){ if(!confirm('Удалить все данные локально? Это действие необратимо.')) return; indexedDB.deleteDatabase(DB_NAME); alert('Локальные данные удалены. Перезагрузите страницу.'); }
+
+    // --- инициализация селекторов и загрузка начальных данных ---
+    function fillSelectors(){ CLASSES.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent = c; classSelect.appendChild(o); const o2 = o.cloneNode(true); editClass.appendChild(o2); }); GROUPS.forEach(g=>{ const o=document.createElement('option'); o.value=g; o.textContent = g; groupSelect.appendChild(o); const o2 = o.cloneNode(true); editGroup.appendChild(o2); }); }
+
+    // --- обработчики событий UI ---
+    btnView.addEventListener('click', async ()=>{ const cls = classSelect.value; const grp = groupSelect.value; const today = new Date().toISOString().slice(0,10); await renderDateFor(cls, grp, today); });
+    btnToday.addEventListener('click', async ()=>{ const cls = classSelect.value; const grp = groupSelect.value; const today = new Date().toISOString().slice(0,10); await renderDateFor(cls, grp, today); });
+    btnTomorrow.addEventListener('click', async ()=>{ const cls = classSelect.value; const grp = groupSelect.value; const t = new Date(); t.setDate(t.getDate()+1); await renderDateFor(cls, grp, t.toISOString().slice(0,10)); });
+    btnWeek.addEventListener('click', async ()=>{ const cls = classSelect.value; const grp = groupSelect.value; await renderWeekFor(cls, grp); });
+
+    editClass.addEventListener('change', ()=>{ buildWeeklyEditor(editClass.value, editGroup.value); });
+    editGroup.addEventListener('change', ()=>{ buildWeeklyEditor(editClass.value, editGroup.value); });
+
+    saveStandardBtn.addEventListener('click', async ()=>{ await adminSaveEncrypted(); await idbAddAudit({action:'Сохранён стандарт', details:`${editClass.value}${editGroup.value}`}); await renderAudit(); });
+    btnPublish.addEventListener('click', async ()=>{ if(!confirm('Опубликовать текущие данные для всех пользователей?')) return; await adminPublish(); await renderAudit(); });
+
+    btnAddOverride.addEventListener('click', ()=>{ const d = overrideDate.value; if(!d) return alert('Выберите дату'); buildOverrideEditor(editClass.value, editGroup.value, d); });
+    saveOverrideBtn.addEventListener('click', async ()=>{ await adminSaveOverride(); await renderAudit(); });
+
+    btnLogout.addEventListener('click', ()=> adminLogout());
+    btnWipe.addEventListener('click', ()=> wipeAll());
+
+    themeSelect.addEventListener('change', ()=>{ document.body.setAttribute('data-theme', themeSelect.value); });
+
+    // --- BroadcastChannel для синхронизации публикаций между вкладками ---
+    const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('school_sched_chan') : null;
+    if(bc) bc.onmessage = (e)=>{ if(e.data?.type==='published'){ /* можно обновить публичную версию при желании */ } };
+
+    // --- загрузка и инициализация при старте ---
+    (async function init(){ fillSelectors(); // проверим, есть ли зашифрованные данные или публичный снимок
+      const enc = await loadEncrypted(); const pub = await loadPublic(); if(!enc && !pub){ // первый запуск — инициализируем публичную версию пустой стандартной схемой
+        const data = defaultData(); await savePublic(data); STATE.data = data; await renderWeekFor(CLASSES[0], GROUPS[0]); await renderAudit(); return; }
+      if(pub){ // есть опубликованный снимок — покажем его
+        await renderWeekFor(CLASSES[0], GROUPS[0]); await renderAudit(); }
+      else { // нет публичного снимка, но есть зашифрованные данные — покажем сообщение
+        viewArea.innerHTML = '<div class="muted">Данные существуют, но публичная версия не опубликована. Обратитесь к администратору.</div>'; await renderAudit(); }
+      // установим значения селектов
+      classSelect.value = CLASSES[0]; groupSelect.value = GROUPS[0]; editClass.value = CLASSES[0]; editGroup.value = GROUPS[0];
+    })();
+
+    // --- предоставляем функции доступа к IDB, переопределяя для внутреннего использования ---
+    function openDB(){ return new Promise((resolve,reject)=>{ const rq = indexedDB.open(DB_NAME, DB_VERSION); rq.onupgradeneeded = (e)=>{ const db = e.target.result; if(!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, {keyPath:'id'}); if(!db.objectStoreNames.contains(STORE_ENC)) db.createObjectStore(STORE_ENC, {keyPath:'id'}); if(!db.objectStoreNames.contains(STORE_PUBLIC)) db.createObjectStore(STORE_PUBLIC, {keyPath:'id'}); if(!db.objectStoreNames.contains(STORE_AUDIT)) db.createObjectStore(STORE_AUDIT, {autoIncrement:true}); }; rq.onsuccess = ()=> resolve(rq.result); rq.onerror = ()=> reject(rq.error); }); }
+
+    // --- вспомогательные функции для загрузки/сохранения мета ---
+    async function saveMetaToDB(meta){ await idbPut(STORE_META, meta); }
+    async function loadMetaFromDB(){ return (await idbGet(STORE_META,'meta')) || null; }
+
+    // переиспользуем ранее определённые idbPut/idbGet (они объявлены выше)
+    // (в целях единообразия они уже определены)
+
+    // --- отображение аудита (повтор) ---
+    async function renderAudit(){ const all = await idbGetAll(STORE_AUDIT); auditNode.innerHTML=''; all.slice().reverse().forEach(it=>{ const d = document.createElement('div'); d.textContent = `${it.ts} — ${it.action} ${it.details? ' — '+it.details : ''}`; auditNode.appendChild(d); }); }
+
+    // добавим функции idbGetAll
+    function idbGetAll(storeName){ return openDB().then(db=>new Promise((res,rej)=>{ const tx = db.transaction(storeName,'readonly'); const st = tx.objectStore(storeName); const r = st.getAll(); r.onsuccess = ()=>{ db.close(); res(r.result); }; r.onerror = ()=>{ db.close(); rej(r.error); }; })); }
+
+    // --- финальные экспорты для отладки ---
+    window._school_app = { STATE };
+
+  })();
+  </script>
+</body>
+</html>
